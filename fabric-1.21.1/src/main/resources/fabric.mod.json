@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 1,
+  "id": "memoryleakfixcontinued",
+  "version": "${version}",
+  "name": "Memory Leak Fix Continued",
+  "description": "Unofficial continuation of Memory Leak Fix by FxMorin, keeping its memory leak fixes alive on modern Minecraft.",
+  "authors": [
+    "Fall1ar"
+  ],
+  "contributors": [
+    "FxMorin"
+  ],
+  "contact": {
+    "homepage": "https://github.com/Fall1ar/memoryleakfix-continued",
+    "sources": "https://github.com/Fall1ar/memoryleakfix-continued",
+    "issues": "https://github.com/Fall1ar/memoryleakfix-continued/issues"
+  },
+  "icon": "assets/memoryleakfixcontinued/icon.png",
+  "license": "LGPL-2.1-only",
+  "environment": "*",
+  "entrypoints": {
+    "main": [
+      "dev.fall1ar.mlfcontinued.MemoryLeakFixContinued"
+    ]
+  },
+  "mixins": [
+    "memoryleakfixcontinued.mixins.json"
+  ],
+  "depends": {
+    "fabricloader": ">=0.16.14",
+    "minecraft": "~1.21.1",
+    "java": ">=21"
+  }
+}

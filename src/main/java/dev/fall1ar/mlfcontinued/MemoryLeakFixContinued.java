@@ -5,7 +5,9 @@
  */
 package dev.fall1ar.mlfcontinued;
 
+import dev.fall1ar.mlfcontinued.config.MlfConfig;
 import net.fabricmc.api.ModInitializer;
+import net.fabricmc.loader.api.FabricLoader;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -16,6 +18,7 @@ public final class MemoryLeakFixContinued implements ModInitializer {
 
     @Override
     public void onInitialize() {
+        MlfConfig.load(FabricLoader.getInstance().getConfigDir());
         LOGGER.info("Memory Leak Fix Continued is active (unofficial fork of Memory Leak Fix by FxMorin).");
     }
 }

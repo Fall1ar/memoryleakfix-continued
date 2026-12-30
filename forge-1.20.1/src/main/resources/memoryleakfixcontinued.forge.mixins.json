@@ -1,0 +1,16 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "dev.fall1ar.mlfcontinued.forge.mixin",
+  "compatibilityLevel": "JAVA_17",
+  "mixins": [
+    "BiomeTemperatureAccessor",
+    "BiomeTemperatureCacheMixin"
+  ],
+  "client": [
+    "GameRendererCrosshairTargetMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

@@ -5,8 +5,10 @@
  */
 package dev.fall1ar.mlfcontinued.neoforge;
 
+import dev.fall1ar.mlfcontinued.config.MlfConfig;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.common.Mod;
+import net.neoforged.fml.loading.FMLPaths;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -17,6 +19,7 @@ public final class NeoForgeEntrypoint {
     private static final Logger LOGGER = LoggerFactory.getLogger("Memory Leak Fix Continued");
 
     public NeoForgeEntrypoint(IEventBus modBus) {
+        MlfConfig.load(FMLPaths.CONFIGDIR.get());
         LOGGER.info("Memory Leak Fix Continued is active (unofficial fork of Memory Leak Fix by FxMorin).");
     }
 }

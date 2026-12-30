@@ -1,0 +1,118 @@
+name: Build and smoke test
+
+on:
+  push:
+    branches:
+      - dev
+      - main
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  target:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Fabric 26.4.1
+            slug: fabric-26.4.1
+            module: .
+            java: "25"
+            smoke: true
+          - name: NeoForge 26.4.1
+            slug: neoforge-26.4.1
+            module: neoforge
+            java: "25"
+            smoke: true
+          - name: Fabric 1.21.1
+            slug: fabric-1.21.1
+            module: fabric-1.21.1
+            java: "21"
+            smoke: true
+          - name: NeoForge 1.21.1
+            slug: neoforge-1.21.1
+            module: neoforge-1.21.1
+            java: "21"
+            smoke: true
+          - name: Fabric 1.20.1
+            slug: fabric-1.20.1
+            module: fabric-1.20.1
+            java: "21"
+            smoke: true
+          - name: Forge 1.20.1
+            slug: forge-1.20.1
+            module: forge-1.20.1
+            java: "21"
+            java17: true
+            smoke: false
+    steps:
+      - uses: actions/checkout@v4
+
+      # The Forge 1.20.1 module uses a Java 17 toolchain for its sources; the Gradle build itself
+      # runs on Java 21. setup-java exports JAVA_HOME_17_X64, which Gradle picks up below.
+      - name: Set up Java 17 for the Forge toolchain
+        if: matrix.java17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Java ${{ matrix.java }}
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: ${{ matrix.java }}
+
+      - name: Make wrappers executable
+        run: |
+          chmod +x gradlew scripts/smoke-test.sh
+          for d in neoforge fabric-1.21.1 fabric-1.20.1 neoforge-1.21.1 forge-1.20.1; do
+            [ -f "$d/gradlew" ] && chmod +x "$d/gradlew"
+          done
+
+      - name: Build and start a dedicated server (smoke test)
+        if: matrix.smoke
+        env:
+          SMOKE_TIMEOUT: "600"
+        run: scripts/smoke-test.sh "${{ matrix.module }}"
+
+      - name: Build
+        if: ${{ !matrix.smoke }}
+        working-directory: ${{ matrix.module }}
+        env:
+          ORG_GRADLE_JAVA_INSTALLATIONS_PATHS: ${{ env.JAVA_HOME_17_X64 }}
+        run: ./gradlew build --console=plain --stacktrace
+
+      - name: Check the Forge jar is the production (SRG) jar
+        if: ${{ !matrix.smoke }}
+        working-directory: ${{ matrix.module }}
+        run: |
+          jar=$(ls build/libs/memoryleakfix-continued-*.jar | grep -Ev -- '-(sources|unobfuscated)\.jar$' | head -1)
+          echo "jar: $jar"
+          test -n "$jar"
+          unzip -l "$jar" | grep -q 'memoryleakfixcontinued.forge.mixins.json'
+          unzip -l "$jar" | grep -q 'META-INF/mods.toml'
+
+      - name: Upload jars
+        uses: actions/upload-artifact@v4
+        with:
+          name: jars-${{ matrix.slug }}
+          path: |
+            ${{ matrix.module }}/build/libs/memoryleakfix-continued-*.jar
+            !**/*-unobfuscated.jar
+          if-no-files-found: error
+
+      - name: Show smoke server log on failure
+        if: failure() && matrix.smoke
+        run: |
+          for f in "${{ matrix.module }}/run/logs/latest.log" "${{ matrix.module }}/build-smoke.log"; do
+            if [ -f "$f" ]; then
+              echo "===== $f ====="
+              tail -60 "$f"
+            fi
+          done

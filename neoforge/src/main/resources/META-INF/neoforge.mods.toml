@@ -8,7 +8,7 @@ version="${version}"
 displayName="Memory Leak Fix Continued"
 authors="Fall1ar"
 displayURL="https://github.com/Fall1ar/memoryleakfix-continued"
-description="Unofficial fork of Memory Leak Fix by FxMorin, ported to Minecraft 26.4.1. Fixes the biome temperature cache leak and the stale crosshair target reference."
+description="Unofficial continuation of Memory Leak Fix by FxMorin, keeping its memory leak fixes alive on modern Minecraft."
 [[mixins]]
 config="memoryleakfixcontinued.mixins.json"
 [[dependencies.memoryleakfixcontinued]]

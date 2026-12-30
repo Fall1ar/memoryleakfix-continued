@@ -23,6 +23,9 @@ neoForge {
         server {
             server()
             gameDirectory = file('run')
+            // Headless dedicated server: without --nogui the server tries to open the Swing GUI and
+            // crashes on machines without a display (CI, containers).
+            programArguments.add('--nogui')
         }
     }
 }

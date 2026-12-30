@@ -2,6 +2,28 @@
 
 This project follows the versioning style of Nightfall: 2.0.0 is the first release of the continuation for a new Minecraft version.
 
+## 2.1.0 — 2026-12-30
+
+### Added
+
+- Per-fix JSON config at `config/memoryleakfix-continued.json`: `fixBiomeTemperatureCache`, `fixCrosshairTarget`, `biomeTemperatureCacheMode` (`per-biome` or `shared`), `biomeTemperatureCacheEntriesPerBiome` (16 – 65536, default 1024) and `biomeTemperatureCacheEviction` (`fifo` or `lru`). Invalid values are corrected and the file is rewritten; see [docs/CONFIG.md](docs/CONFIG.md).
+- Cache statistics on demand: `-Dmemoryleakfixcontinued.stats=true` logs hits, misses and entry counts for the biome temperature cache.
+- `scripts/smoke-test.sh`: builds a target, starts a dedicated server headless and checks the log for the active line, the config line, `Done (`, mixin apply failures and dependency errors.
+- GitHub Actions workflow (`.github/workflows/ci.yml`) with one job per target: smoke test for the Fabric and NeoForge targets, build for Forge 1.20.1, jars uploaded as artifacts.
+- Backports, each its own Gradle project and jar: Fabric 1.21.1, NeoForge 1.21.1, Fabric 1.20.1 and Forge 1.20.1 (`memoryleakfix-continued-2.1.0-<loader>-<minecraft>.jar`). The Forge jar uses SRG-named mixins with `remap = false` and is re-obfuscated to SRG by the Forge renamer.
+- Documentation: [docs/CACHE.md](docs/CACHE.md), [docs/CONFIG.md](docs/CONFIG.md), [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md), [docs/BACKPORTS.md](docs/BACKPORTS.md), [docs/LEAK_AUDIT_26.4.1.md](docs/LEAK_AUDIT_26.4.1.md).
+
+### Changed
+
+- Biome temperature cache rewritten. Entries are keyed weakly by biome (a `WeakHashMap` per thread, so a biome that is no longer referenced takes its cache with it) and hold a bounded position-to-temperature map per biome; a shared mode is still available. Measured on a real 26.4.1 overworld (seed 20261230, 61 chunks, 3904 positions, 6 biomes): default per-biome FIFO with 1024 entries gives 39.7 % / 61.2 % / 96.5 % hit rate on random, spread and local access, about 72 KB per thread and 38.6 bytes per entry; correctness check over 600 temperature lookups with no mismatch.
+- Crosshair target fix narrowed: the stale `crosshairPickEntity` and `hitResult` are cleared at the head of `Minecraft#pick(float)` on 26.4.1 and `GameRenderer#pick(float)` on 1.21.1 and 1.20.1, instead of every tick in `runTick`. On the normal path vanilla overwrites both fields right away; on the early-return paths the stale reference is dropped.
+- Compatibility pass on 26.4.1 with Sodium 0.9.4, Lithium 0.27.1 and FerriteCore 9.0.0: no mixin overlap; all three start and run together with this mod. Notes in [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md).
+- Mod description in the metadata is now the same short sentence on every target; version and loader details live in the jar name, `fabric.mod.json` / `mods.toml` dependencies and this changelog.
+
+### Audited
+
+- 26.4.1 searched for new memory leaks (client rendering buffers and render targets, sound engine, chunk and level caches, GUI screens, server per-player and per-tick collections) by scanning the named jar for collection fields that grow without a matching removal and reading each candidate in decompiled form. No new unbounded leak was confirmed. Long-standing growth that also exists in 1.21.1 (`ChunkMap.chunkTypeCache`, `SectionStorage.storage`, `PlayerSocialManager.discoveredNamesToUUID`) is recorded in [docs/LEAK_AUDIT_26.4.1.md](docs/LEAK_AUDIT_26.4.1.md).
+
 ## 2.0.0 — Minecraft 26.4.1 (Fabric) — 2026-12-30
 
 First release of Memory Leak Fix Continued, an unofficial fork of Memory Leak Fix 1.1.5 by FxMorin ported to Minecraft 26.4.1.

@@ -3,7 +3,7 @@
   "id": "memoryleakfixcontinued",
   "version": "${version}",
   "name": "Memory Leak Fix Continued",
-  "description": "Unofficial continuation of Memory Leak Fix. Fixes the memory leaks from the original mod that are still present in Minecraft 26.4.1: the per-biome temperature cache leak and the stale crosshair target entity reference.",
+  "description": "Unofficial continuation of Memory Leak Fix by FxMorin, keeping its memory leak fixes alive on modern Minecraft.",
   "authors": [
     "Fall1ar"
   ],

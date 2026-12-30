@@ -1,0 +1,84 @@
+plugins {
+    id 'fabric-loom' version "${loom_version}"
+    id 'maven-publish'
+}
+
+version = project.mod_version
+group = project.maven_group
+
+base {
+    archivesName = project.archives_base_name
+}
+
+// memoryleakfix-continued-<version>-fabric-<minecraft>.jar
+tasks.withType(AbstractArchiveTask).configureEach {
+    archiveVersion = "${project.mod_version}-fabric-${project.minecraft_version}"
+}
+
+repositories {
+    mavenCentral()
+}
+
+dependencies {
+    minecraft "com.mojang:minecraft:${project.minecraft_version}"
+    mappings loom.officialMojangMappings()
+    modImplementation "net.fabricmc:fabric-loader:${project.loader_version}"
+    // Fabric API is not required by the mod itself; it is on the classpath so the dev
+    // launches (runClient / runServer) reproduce a normal Fabric API + mod setup.
+    modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+}
+
+// The mod code for 1.20.1 and 1.21.1 is identical (Biome#getTemperature(BlockPos) and
+// GameRenderer#pick(float) have the same shape in both versions), so the Java sources are shared
+// with fabric-1.21.1 and only the resources (fabric.mod.json, mixin config level, icon) live here.
+sourceSets {
+    main {
+        java {
+            srcDirs = ['src/main/java', '../fabric-1.21.1/src/main/java']
+        }
+        resources {
+            srcDirs = ['src/main/resources']
+        }
+    }
+}
+
+processResources {
+    def version = project.mod_version
+    inputs.property "version", version
+    filesMatching("fabric.mod.json") {
+        expand "version": version
+    }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    it.options.release = 17
+    it.options.encoding = "UTF-8"
+}
+
+java {
+    withSourcesJar()
+    sourceCompatibility = JavaVersion.VERSION_17
+    targetCompatibility = JavaVersion.VERSION_17
+}
+
+jar {
+    from("../LICENSE") {
+        rename { "${it}_${project.archives_base_name}" }
+    }
+    manifest {
+        attributes(
+            'Implementation-Title': 'Memory Leak Fix Continued',
+            'Implementation-Version': project.mod_version
+        )
+    }
+}
+
+publishing {
+    publications {
+        create("mavenJava", MavenPublication) {
+            from components.java
+        }
+    }
+    repositories {
+    }
+}
