@@ -1,0 +1,25 @@
+modLoader="javafml"
+loaderVersion="[13,)"
+license="LGPL-2.1-only"
+issueTrackerURL="https://github.com/Fall1ar/memoryleakfix-continued/issues"
+[[mods]]
+modId="memoryleakfixcontinued"
+version="${version}"
+displayName="Memory Leak Fix Continued"
+authors="Fall1ar"
+displayURL="https://github.com/Fall1ar/memoryleakfix-continued"
+description="Unofficial fork of Memory Leak Fix by FxMorin, ported to Minecraft 26.4.1. Fixes the biome temperature cache leak and the stale crosshair target reference."
+[[mixins]]
+config="memoryleakfixcontinued.mixins.json"
+[[dependencies.memoryleakfixcontinued]]
+modId="neoforge"
+type="required"
+versionRange="[26.4.1,)"
+ordering="NONE"
+side="BOTH"
+[[dependencies.memoryleakfixcontinued]]
+modId="minecraft"
+type="required"
+versionRange="[26.4.1,26.5)"
+ordering="NONE"
+side="BOTH"

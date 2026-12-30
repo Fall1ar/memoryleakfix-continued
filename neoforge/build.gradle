@@ -1,0 +1,63 @@
+plugins {
+    id 'net.neoforged.moddev' version "${moddev_version}"
+}
+version = project.version
+group = project.group
+base {
+    archivesName = project.archives_base_name
+}
+tasks.withType(AbstractArchiveTask).configureEach {
+    archiveVersion = "${project.version}-neoforge-${project.minecraft_version}"
+}
+repositories {
+    mavenCentral()
+}
+neoForge {
+    version = project.neoforge_version
+    mods {
+        memoryleakfixcontinued {
+            sourceSet sourceSets.main
+        }
+    }
+    runs {
+        server {
+            server()
+            gameDirectory = file('run')
+        }
+    }
+}
+sourceSets {
+    main {
+        java {
+            srcDirs = ['src/main/java', '../src/main/java']
+            // The Fabric entrypoint (net.fabricmc.api.ModInitializer) is not compiled for NeoForge.
+            exclude 'dev/fall1ar/mlfcontinued/MemoryLeakFixContinued.java'
+        }
+        resources {
+            srcDirs = ['src/main/resources', '../src/main/resources']
+            exclude 'fabric.mod.json'
+        }
+    }
+}
+processResources {
+    def version = project.version
+    inputs.property "version", version
+    filesMatching("META-INF/neoforge.mods.toml") {
+        expand "version": version
+    }
+}
+tasks.withType(JavaCompile).configureEach {
+    it.options.release = 25
+}
+java {
+    withSourcesJar()
+    sourceCompatibility = JavaVersion.VERSION_25
+    targetCompatibility = JavaVersion.VERSION_25
+}
+jar {
+    def projectName = project.name
+    inputs.property "projectName", projectName
+    from("../LICENSE") {
+        rename { "${it}_$projectName" }
+    }
+}

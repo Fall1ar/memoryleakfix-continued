@@ -22,6 +22,7 @@ First release of Memory Leak Fix Continued, an unofficial fork of Memory Leak Fi
 
 ### Changed
 
-- Single Fabric project: Minecraft 26.4.1, Fabric Loader 0.20.1+, Fabric Loom 1.20, Java 25.
+- Two plain loader projects that share the same mixins: Fabric (root, Fabric Loom 1.20, Fabric Loader 0.20.1+) and NeoForge (`neoforge/`, ModDevGradle 2.0, NeoForge 26.4.1.7-beta). Minecraft 26.4.1, Java 25.
+- Separate jars per loader: `memoryleakfix-continued-2.0.0-fabric-26.4.1.jar` and `memoryleakfix-continued-2.0.0-neoforge-26.4.1.jar`.
 - New mod id `memoryleakfixcontinued`, new package `dev.fall1ar.mlfcontinued`, new icon and description; the original `LICENSE` (LGPL-2.1-only) is kept unchanged and modified files say so in their headers.
 - No Fabric API dependency; tested with Fabric API 0.170.1+26.4.1.

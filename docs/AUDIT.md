@@ -18,8 +18,9 @@ The original also shipped a lot of version-handling code that has no purpose on 
 
 ## Verification on 26.4.1
 
-- `./gradlew build` succeeds against Minecraft 26.4.1 with Fabric Loom 1.20 and Java 25.
+- `./gradlew build` succeeds against Minecraft 26.4.1 with Fabric Loom 1.20 and Java 25, and `cd neoforge && ./gradlew build` succeeds against NeoForge 26.4.1.7-beta with ModDevGradle 2.0.152.
 - Dedicated server (`./gradlew runServer`, Fabric Loader 0.20.1, Fabric API 0.170.1+26.4.1, 45 mods loaded): both server-relevant mixins apply, no mixin errors, server reaches `Done`.
 - With `-Dmixin.debug.export=true` the exported `net.minecraft.world.level.biome.Biome` class contains the injected `getTemperature` handler, the `BiomeTemperatureAccessor` invoker and the implemented interface; the exported `net.minecraft.client.Minecraft` class contains the `runTick` handler calling `memoryLeakFix$clearStaleTarget`.
 - A temporary self-test (not shipped) ran on the dedicated server: for all 68 registered biomes and 300 shared positions in 4 rounds (81,600 checks, enough to force cross-biome key collisions and cache eviction) `warmEnoughToRain`, `coldEnoughToSnow` and `shouldMeltFrozenOceanIcebergSlightly` matched the uncached `getHeightAdjustedTemperature` value every time, 0 mismatches.
+- NeoForge dedicated server (`neoforge/runServer`, NeoForge 26.4.1.7-beta, FancyModLoader 13.0.5): mod list shows Memory Leak Fix Continued 2.0.0, the mod logs its active line, the server reaches `Done`, no mixin errors; the exported `Biome` class contains the injected handler and accessor.
 - Client: the client starts with the mod, applies the client mixin and loads the mod entry point. In the test sandbox the client cannot create a graphics backend (no Vulkan-capable device; Mesa llvmpipe GLX offers no sRGB-capable visual), so the title screen was not reached there. That is a limitation of the software-rendered test machine, not of the mod.
