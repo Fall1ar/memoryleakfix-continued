@@ -9,6 +9,7 @@ displayName="${mod_name}"
 authors="${mod_authors}"
 displayURL="https://github.com/Fall1ar/memoryleakfix-continued"
 description='''${mod_description}'''
+logoFile="icon.png"
 [[dependencies.${mod_id}]]
     modId="forge"
     mandatory=true

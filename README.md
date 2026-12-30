@@ -1,5 +1,7 @@
 # Memory Leak Fix Continued
 
+<img src="docs/icon.png" alt="Memory Leak Fix Continued icon" width="128" align="right" />
+
 **Unofficial continuation of [Memory Leak Fix](https://github.com/fxmorin/memoryLeakFix) by FxMorin, keeping its memory leak fixes alive on modern Minecraft.**
 
 This project is not affiliated with, sponsored by or endorsed by the original author. The original mod is archived and was last updated for Minecraft 1.20.4; this fork keeps the fixes that are still needed, adapted to current Minecraft versions.
