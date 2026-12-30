@@ -1,22 +1,54 @@
-# MemoryLeakFix  
-### A mod that fixes multiple memory leaks in minecraft. Both server-side & client-side  
-  
-For the best performance & memory usage, I recommend using this mod with:  
-- [lithium-fabric](https://github.com/CaffeineMC/lithium-fabric) - The best general performance mod  
-- [FerriteCore](https://github.com/malte0811/FerriteCore) - Memory usage optimizations 
-  
-  
-**Memory Leak Explanations:** https://github.com/fxmorin/memoryLeakFix/wiki/Current-Fixes  
+# Memory Leak Fix Continued
 
-### My other optimization/bugfix mods:  
-* [MoreCulling](https://github.com/fxmorin/MoreCulling) - Client-side blockstate culling optimization  
-* [Carpet-Fixes](https://github.com/fxmorin/carpet-fixes) - Largest Server-Side Bug fixing mod  
-* [Blanket](https://github.com/BlanketMC/blanket-client-tweaks) - Client-side tweaks/fixes  
+**Unofficial fork of [Memory Leak Fix](https://github.com/fxmorin/memoryLeakFix) by FxMorin, ported to Minecraft 26.4.1 (Fabric).**
+This project is not affiliated with, sponsored by or endorsed by the original author. The original mod is archived and was last updated for Minecraft 1.20.4; this fork keeps the fixes that are still needed on current Minecraft versions.
 
----
-  
-Feel free to contribute to the project!  
-I'm also fine if you use this mod in your modpacks, just make sure to mention it.  
+## What this mod fixes
 
-However I don't allow clients or other mods to merge this mod without permission, if you would like to use this mod in your client or another mod please contact me.
+Memory Leak Fix contained seven fixes. On Minecraft 26.4.1 only two of the original leaks are still there, and those are the two this fork implements:
 
+| Leak | In 26.4.1 | In this fork |
+| --- | --- | --- |
+| Per-biome temperature cache (a `ThreadLocal` map held by every `Biome` instance) | Still present | Fixed, reimplemented (see below) |
+| Stale crosshair target entity / hit result kept in `Minecraft` after the target is gone | Still present | Fixed, adapted to `runTick` |
+| Huge screenshot buffer never freed | Fixed by Mojang (new screenshot code) | Removed |
+| `TextureUtil.readResource` buffer leak on exception | Fixed upstream | Removed |
+| `TagKey` strong interner (1.18.2 only) | Fixed upstream (weak interner) | Removed |
+| Entity memory leak (MC-260605, up to 1.19.3) | Fixed in 1.19.4 | Removed |
+| Drowned navigation leak (1.16.3 – 1.16.5 only) | Not applicable since 1.16.5 | Removed |
+
+A per-fix audit with the classes and methods that were checked is in [docs/AUDIT.md](docs/AUDIT.md).
+
+## What changed compared with the original
+
+- **Minecraft 26.4.1, Java 25, Fabric only.** The Architectury 11 multi-loader build (common / fabric / forge) was replaced with a single Fabric project using Fabric Loom 1.20 and Fabric Loader 0.20.1. No NeoForge build is included.
+- **The custom mixin config plugin is gone.** The original decided at runtime which mixins to enable (with `@Remap`, `@MinecraftRequirement`, version ranges and reflective `MixinInternals`). All of that was version-specific glue for 1.14 – 1.20.4. The mixins here are plain, always-applied Mixin annotations.
+- **Biome temperature cache rewritten.** The original replaced the per-biome `ThreadLocal` map with one shared per-thread cache keyed by block position only, which could hand out the temperature of a different biome at the same coordinates. This fork keeps one bounded per-thread cache (1024 entries, oldest evicted first, same capacity and order as vanilla) but every entry also stores the biome it was computed for and is only reused by that exact biome.
+- **Crosshair target fix adapted.** `Minecraft.updateScreenAndTick` no longer exists; the stale `crosshairPickEntity` and `hitResult` are now cleared at the start of `runTick(boolean)`.
+- **New identity.** New mod id `memoryleakfixcontinued`, new package `dev.fall1ar.mlfcontinued`, new icon and new description, so it is clear this is a continuation and not the original mod.
+- **No Fabric API dependency.** The mod only needs Fabric Loader; it was tested together with Fabric API 0.170.1+26.4.1.
+
+## Requirements
+
+- Minecraft 26.4.1
+- Fabric Loader 0.20.1 or newer
+- Java 25
+
+## Installation
+
+Download `memoryleakfix-continued-<version>-fabric-26.4.1.jar` from [Releases](https://github.com/Fall1ar/memoryleakfix-continued/releases/latest) and put it in your `mods` folder. It works on both the client and a dedicated server.
+
+## Building from source
+
+```bash
+./gradlew build
+```
+
+The jar is written to `build/libs/memoryleakfix-continued-<version>-fabric-26.4.1.jar`. To run a development client or server use `./gradlew runClient` or `./gradlew runServer`.
+
+## Credits and license
+
+- Original mod and fix ideas: [FxMorin](https://github.com/fxmorin) — [fxmorin/memoryLeakFix](https://github.com/fxmorin/memoryLeakFix), licensed under LGPL-2.1-only.
+- Port to Minecraft 26.4.1, rewritten biome cache, audit and new files: Fall1ar, 2026.
+
+This fork is licensed under the GNU Lesser General Public License 2.1 only, the same license as the original. The original `LICENSE` file is kept unchanged. Files that contain code derived from the original carry a header stating that they were modified in 2026 by Fall1ar. The full source of this fork is public in this repository.
