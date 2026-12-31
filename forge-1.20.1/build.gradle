@@ -24,13 +24,15 @@ minecraft {
 }
 
 // Shared with the Fabric 1.21.1 build (the config, the cache and the vanilla-facing code are
-// version independent). Left out: the Fabric entrypoint (net.fabricmc classes) and the Fabric
-// mixins, which use official names; the Forge mixins in src/main/java use SRG names instead.
+// version independent). Left out: the Fabric entrypoint (net.fabricmc classes), the Mod Menu
+// entrypoint and the Fabric mixins, which use official names; the Forge mixins in src/main/java use
+// SRG names instead.
 sourceSets {
     main {
         java {
             srcDirs = ['src/main/java', '../fabric-1.21.1/src/main/java']
             exclude 'dev/fall1ar/mlfcontinued/MemoryLeakFixContinued.java'
+            exclude 'dev/fall1ar/mlfcontinued/client/ModMenuIntegration.java'
             exclude 'dev/fall1ar/mlfcontinued/mixin/**'
         }
         resources {

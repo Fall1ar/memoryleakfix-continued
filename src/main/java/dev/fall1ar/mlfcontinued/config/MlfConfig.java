@@ -16,30 +16,54 @@ import java.io.Writer;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 
 /**
  * Configuration of Memory Leak Fix Continued, stored as {@code config/memoryleakfix-continued.json}.
  *
  * <p>The file is created with the defaults on first launch. Every fix can be switched off separately;
- * mixins read the values on every call, so a change takes effect after a game restart (the file is
- * read once when the mod is initialised).
+ * mixins read the values on every call, so a change made through the in-game screen or the
+ * {@code /mlf} command takes effect immediately and is written back to the same file, and a change
+ * made to the file by hand takes effect after a game restart (the file is read once when the mod is
+ * initialised).
  *
  * <p>Until {@link #load(Path)} runs, the defaults (all fixes on) are used, so a mixin that fires
  * before the mod entrypoint still behaves like the released defaults.
  */
 public final class MlfConfig {
     public static final String FILE_NAME = "memoryleakfix-continued.json";
+
+    /** Names of the fixes as accepted by {@code /mlf fix <name> on|off}. */
+    public static final String FIX_BIOME_TEMPERATURE_CACHE = "biomeTemperatureCache";
+    public static final String FIX_CROSSHAIR_TARGET = "crosshairTarget";
+    public static final String FIX_CHUNK_TYPE_CACHE = "chunkTypeCache";
+    public static final List<String> FIXES =
+            List.of(FIX_BIOME_TEMPERATURE_CACHE, FIX_CROSSHAIR_TARGET, FIX_CHUNK_TYPE_CACHE);
+
+    public static final String MODE_PER_BIOME = "per-biome";
+    public static final String MODE_SHARED = "shared";
+    public static final String EVICTION_FIFO = "fifo";
+    public static final String EVICTION_LRU = "lru";
+
+    /** Smallest and largest accepted {@link #biomeTemperatureCacheEntriesPerBiome}. */
+    public static final int MIN_CACHE_ENTRIES = 16;
+    public static final int MAX_CACHE_ENTRIES = 65536;
+
     private static final Logger LOGGER = LoggerFactory.getLogger("Memory Leak Fix Continued");
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().disableHtmlEscaping().create();
     private static final MlfConfig DEFAULTS = new MlfConfig();
-
     private static volatile MlfConfig instance = DEFAULTS;
+    /** The file {@link #load(Path)} read; {@link #save()} writes back to it. */
+    private static volatile Path configFile;
 
     /** Turn the biome temperature cache fix on or off. */
-    public boolean fixBiomeTemperatureCache = true;
+    public volatile boolean fixBiomeTemperatureCache = true;
 
     /** Turn the stale crosshair target fix on or off. */
-    public boolean fixCrosshairTarget = true;
+    public volatile boolean fixCrosshairTarget = true;
+
+    /** Turn the chunk type cache fix on or off. */
+    public volatile boolean fixChunkTypeCache = true;
 
     /**
      * How cached biome temperatures are kept:
@@ -51,10 +75,10 @@ public final class MlfConfig {
      *       a biome identity check on every hit. Lowest memory, but biomes evict each other's entries.</li>
      * </ul>
      */
-    public String biomeTemperatureCacheMode = "per-biome";
+    public volatile String biomeTemperatureCacheMode = MODE_PER_BIOME;
 
     /** Maximum number of cached positions per biome ({@code per-biome}) or in total ({@code shared}). */
-    public int biomeTemperatureCacheEntriesPerBiome = 1024;
+    public volatile int biomeTemperatureCacheEntriesPerBiome = 1024;
 
     /**
      * Eviction order inside a cache: {@code "fifo"} (default) drops the oldest inserted position like
@@ -63,7 +87,7 @@ public final class MlfConfig {
      * for random and local access; on a scan of more positions than the cache holds LRU thrashes (0 %
      * hits) while FIFO keeps some hits, so FIFO stays the default.
      */
-    public String biomeTemperatureCacheEviction = "fifo";
+    public volatile String biomeTemperatureCacheEviction = EVICTION_FIFO;
 
     private MlfConfig() {
     }
@@ -73,15 +97,49 @@ public final class MlfConfig {
     }
 
     public boolean isPerBiomeMode() {
-        return !"shared".equalsIgnoreCase(biomeTemperatureCacheMode);
+        return !MODE_SHARED.equalsIgnoreCase(biomeTemperatureCacheMode);
     }
 
     public boolean isLruEviction() {
-        return "lru".equalsIgnoreCase(biomeTemperatureCacheEviction);
+        return EVICTION_LRU.equalsIgnoreCase(biomeTemperatureCacheEviction);
     }
 
     public int cacheEntries() {
         return biomeTemperatureCacheEntriesPerBiome;
+    }
+
+    /** Whether the named fix is currently on; {@code false} for an unknown name. */
+    public boolean isFixEnabled(String fix) {
+        if (FIX_BIOME_TEMPERATURE_CACHE.equals(fix)) {
+            return fixBiomeTemperatureCache;
+        }
+        if (FIX_CROSSHAIR_TARGET.equals(fix)) {
+            return fixCrosshairTarget;
+        }
+        if (FIX_CHUNK_TYPE_CACHE.equals(fix)) {
+            return fixChunkTypeCache;
+        }
+        return false;
+    }
+
+    /**
+     * Switches the named fix on or off. Mixins read the field on every call, so the new value applies
+     * immediately. Returns {@code false} (and changes nothing) for an unknown name.
+     */
+    public boolean setFixEnabled(String fix, boolean enabled) {
+        if (FIX_BIOME_TEMPERATURE_CACHE.equals(fix)) {
+            fixBiomeTemperatureCache = enabled;
+            return true;
+        }
+        if (FIX_CROSSHAIR_TARGET.equals(fix)) {
+            fixCrosshairTarget = enabled;
+            return true;
+        }
+        if (FIX_CHUNK_TYPE_CACHE.equals(fix)) {
+            fixChunkTypeCache = enabled;
+            return true;
+        }
+        return false;
     }
 
     /**
@@ -90,6 +148,7 @@ public final class MlfConfig {
      */
     public static synchronized void load(Path configDir) {
         Path file = configDir.resolve(FILE_NAME);
+        configFile = file;
         MlfConfig loaded = new MlfConfig();
         boolean rewrite = false;
         try {
@@ -125,26 +184,52 @@ public final class MlfConfig {
         }
     }
 
+    /**
+     * Writes the current values back to the config file the mod loaded. Used by the in-game screen and
+     * by {@code /mlf}, so both stay in sync with the file. Returns {@code false} if the file could not
+     * be written.
+     */
+    public static synchronized boolean save() {
+        Path file = configFile;
+        if (file == null) {
+            return false;
+        }
+        try {
+            Path parent = file.getParent();
+            if (parent != null) {
+                Files.createDirectories(parent);
+            }
+            try (Writer writer = Files.newBufferedWriter(file, StandardCharsets.UTF_8)) {
+                GSON.toJson(instance, writer);
+                writer.write(System.lineSeparator());
+            }
+            return true;
+        } catch (IOException e) {
+            LOGGER.warn("Could not write {}: {}", file, e.toString());
+            return false;
+        }
+    }
+
     /** Clamps values into their valid ranges. Returns {@code true} if anything had to be corrected. */
-    private boolean sanitize() {
+    public boolean sanitize() {
         boolean changed = false;
-        if (biomeTemperatureCacheMode == null || !(biomeTemperatureCacheMode.equalsIgnoreCase("per-biome")
-                || biomeTemperatureCacheMode.equalsIgnoreCase("shared"))) {
-            biomeTemperatureCacheMode = "per-biome";
+        if (biomeTemperatureCacheMode == null || !(biomeTemperatureCacheMode.equalsIgnoreCase(MODE_PER_BIOME)
+                || biomeTemperatureCacheMode.equalsIgnoreCase(MODE_SHARED))) {
+            biomeTemperatureCacheMode = MODE_PER_BIOME;
             changed = true;
         } else if (!biomeTemperatureCacheMode.equals(biomeTemperatureCacheMode.toLowerCase())) {
             biomeTemperatureCacheMode = biomeTemperatureCacheMode.toLowerCase();
             changed = true;
         }
-        if (biomeTemperatureCacheEviction == null || !(biomeTemperatureCacheEviction.equalsIgnoreCase("lru")
-                || biomeTemperatureCacheEviction.equalsIgnoreCase("fifo"))) {
-            biomeTemperatureCacheEviction = "fifo";
+        if (biomeTemperatureCacheEviction == null || !(biomeTemperatureCacheEviction.equalsIgnoreCase(EVICTION_LRU)
+                || biomeTemperatureCacheEviction.equalsIgnoreCase(EVICTION_FIFO))) {
+            biomeTemperatureCacheEviction = EVICTION_FIFO;
             changed = true;
         } else if (!biomeTemperatureCacheEviction.equals(biomeTemperatureCacheEviction.toLowerCase())) {
             biomeTemperatureCacheEviction = biomeTemperatureCacheEviction.toLowerCase();
             changed = true;
         }
-        int clamped = Math.max(16, Math.min(biomeTemperatureCacheEntriesPerBiome, 65536));
+        int clamped = Math.max(MIN_CACHE_ENTRIES, Math.min(biomeTemperatureCacheEntriesPerBiome, MAX_CACHE_ENTRIES));
         if (clamped != biomeTemperatureCacheEntriesPerBiome) {
             biomeTemperatureCacheEntriesPerBiome = clamped;
             changed = true;
@@ -155,6 +240,7 @@ public final class MlfConfig {
     public String summary() {
         return "fixBiomeTemperatureCache=" + fixBiomeTemperatureCache
                 + ", fixCrosshairTarget=" + fixCrosshairTarget
+                + ", fixChunkTypeCache=" + fixChunkTypeCache
                 + ", biomeTemperatureCache=" + biomeTemperatureCacheMode
                 + "(" + biomeTemperatureCacheEntriesPerBiome + ", " + biomeTemperatureCacheEviction + ")";
     }

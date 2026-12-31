@@ -33,8 +33,10 @@ sourceSets {
     main {
         java {
             srcDirs = ['src/main/java', '../src/main/java']
-            // The Fabric entrypoint (net.fabricmc.api.ModInitializer) is not compiled for NeoForge.
+            // The Fabric entrypoint (net.fabricmc.api.ModInitializer) and the Mod Menu entrypoint are
+            // not compiled for NeoForge; the settings screen is registered through IConfigScreenFactory.
             exclude 'dev/fall1ar/mlfcontinued/MemoryLeakFixContinued.java'
+            exclude 'dev/fall1ar/mlfcontinued/client/ModMenuIntegration.java'
         }
         resources {
             srcDirs = ['src/main/resources', '../src/main/resources']

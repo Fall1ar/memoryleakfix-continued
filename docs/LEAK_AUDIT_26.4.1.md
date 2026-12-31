@@ -2,7 +2,7 @@
 
 This audit looks for memory leaks that are *new* in Minecraft 26.4.1, in the areas listed in issue #3: client rendering buffers and render targets, the sound engine, chunk and level caches, GUI screens, and server-side per-player and per-tick collections.
 
-The short answer: **no new unbounded leak was confirmed in 26.4.1.** The scan produced about 250 candidate fields; every one that survived a first pass was read in decompiled form and turned out to be bounded, cleared elsewhere, or pre-existing in older versions. Details are below, including the one class of growth that is real but not new (`ChunkMap.chunkTypeCache`), and what could not be checked here.
+The short answer: **no new unbounded leak was confirmed in 26.4.1.** The scan produced about 250 candidate fields; every one that survived a first pass was read in decompiled form and turned out to be bounded, cleared elsewhere, or pre-existing in older versions. Details are below, including the one class of growth that is real but not new (`ChunkMap.chunkTypeCache`, fixed in 2.2.0), and what could not be checked here.
 
 ## How the scan works
 
@@ -59,12 +59,12 @@ Where the same pattern also exists in the 1.21.1 named jar, it is reported as pr
 
 These exist in 26.4.1 and in 1.21.1 alike (checked in the 1.21.1 named jar). They are not regressions of 26.4.1, so they are recorded here rather than opened as new leaks.
 
-- **`ChunkMap.chunkTypeCache`** (`Long2ByteOpenHashMap`): filled by `markPosition` / `markPositionReplaceable` when a chunk position is written to disk or upgraded, read by `isExistingChunkFull`, and never removed or cleared in either version. One entry per chunk position ever saved or loaded, so it grows with the number of distinct chunks a world touches. Each entry is a long key plus a byte value in an open-addressing map (tens of bytes), so the total stays small (a few megabytes for a heavily explored world), but it is unbounded in principle and never shrinks. Static evidence only — it has not been measured with a heap dump yet.
+- **`ChunkMap.chunkTypeCache`** (`Long2ByteOpenHashMap`): filled by `markPosition` / `markPositionReplaceable` when a chunk position is written to disk or upgraded, read by `isExistingChunkFull`, and never removed or cleared in either version. One entry per chunk position ever saved or loaded, so it grows with the number of distinct chunks a world touches. Each entry is a long key plus a byte value in an open-addressing map (about 12 bytes per entry plus the table), so the total stays small (a few megabytes for a heavily explored world), but it is unbounded in principle and never shrinks. **Fixed in 2.2.0** (`fixChunkTypeCache`, on by default): entries are dropped when a chunk leaves the chunk map and the map is cleared if it ever passes 65,536 entries. Measured on a 26.4.1 dedicated server: 768 force-loaded chunks leave 783 entries with the fix off and 0 with the fix on after they unload (see [CACHE.md](CACHE.md#chunkmapchunktypecache)).
 - **`SectionStorage.storage`** (`Long2ObjectMap<Optional<R>>`): holds per-section data (POI and similar) keyed by section position; entries are added on load and never removed until the server stops, in 26.4.1 and 1.21.1 alike. Same scale as above: it tracks the sections that were ever loaded in the session, not the chunks currently loaded.
 - **`PlayerSocialManager.discoveredNamesToUUID`** (`HashMap<String, UUID>`): every player name seen in the tab list is remembered for the session and never dropped when a player leaves. Bounded by distinct names seen, a few dozen bytes each; pre-existing.
 - **`SkinManager` texture caches**: keyed by skin, bounded by the number of distinct skins downloaded in a session; pre-existing.
 
-None of these is a candidate for a fix in this release: each is small, long-standing, and a fix would change Mojang code paths outside the scope of Memory Leak Fix (and, for the first two, would need a measured heap profile to justify).
+`chunkTypeCache` was the one that was cheap to fix without touching any code path other than the cache itself, so it is fixed in 2.2.0 (see above). The other three are still open: each is small and long-standing, and a fix would change Mojang code paths outside the scope of Memory Leak Fix.
 
 ## What could not be checked here
 
@@ -74,4 +74,4 @@ None of these is a candidate for a fix in this release: each is small, long-stan
 
 ## Conclusion
 
-For 26.4.1, the audit found no new unbounded leak in the checked areas. The existing fixes in this mod (biome temperature cache, crosshair target, and the earlier fixes kept from the original) remain the leaks worth fixing. No separate issues were opened for #3 because no new leak met the bar of a confirmed, reproducible finding; the three long-standing growth points above are documented here with their code locations for a future, measured follow-up.
+For 26.4.1, the audit found no new unbounded leak in the checked areas. The existing fixes in this mod (biome temperature cache, crosshair target, and the earlier fixes kept from the original) remain the leaks worth fixing, and the one long-standing chunk cache that could be bounded safely, `ChunkMap.chunkTypeCache`, is fixed in 2.2.0. No separate issues were opened for #3 because no new leak met the bar of a confirmed, reproducible finding; the other long-standing growth points above are documented here with their code locations for a future follow-up.

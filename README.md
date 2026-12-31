@@ -8,12 +8,13 @@ This project is not affiliated with, sponsored by or endorsed by the original au
 
 ## What it fixes
 
-Memory Leak Fix contained seven fixes. On current versions only two of the original leaks are still there, and those are the two this fork implements:
+Memory Leak Fix contained seven fixes. On current versions two of the original leaks are still there, plus one long-standing chunk cache that this fork fixes as well:
 
 | Leak | Still present? | In this fork |
 | --- | --- | --- |
 | Per-biome temperature cache (a `ThreadLocal` map held by every `Biome` instance) | Yes | Fixed, reimplemented as a bounded per-biome cache |
 | Stale crosshair target entity / hit result kept in `Minecraft` after the target is gone | Yes | Fixed, narrowed to `pick(float)` / `GameRenderer#pick` |
+| `ChunkMap.chunkTypeCache` (one byte per chunk position ever loaded, never removed) | Yes, in 26.4.1, 1.21.1 and 1.20.1 | Fixed, entries are dropped when the chunk leaves the chunk map |
 | Huge screenshot buffer never freed | Fixed by Mojang | Removed |
 | `TextureUtil.readResource` buffer leak on exception | Fixed upstream | Removed |
 | `TagKey` strong interner (1.18.2 only) | Fixed upstream (weak interner) | Removed |
@@ -39,12 +40,13 @@ Both the client and a dedicated server are supported. The Fabric jars need only 
 
 ## Configuration
 
-Since 2.1.0 every fix can be switched off individually, and the biome temperature cache can be tuned, in `config/memoryleakfix-continued.json`:
+Every fix can be switched off individually, and the biome temperature cache can be tuned, in `config/memoryleakfix-continued.json`:
 
 ```json
 {
   "fixBiomeTemperatureCache": true,
   "fixCrosshairTarget": true,
+  "fixChunkTypeCache": true,
   "biomeTemperatureCacheMode": "per-biome",
   "biomeTemperatureCacheEntriesPerBiome": 1024,
   "biomeTemperatureCacheEviction": "fifo"
@@ -53,15 +55,17 @@ Since 2.1.0 every fix can be switched off individually, and the biome temperatur
 
 The file is created with defaults on first start; out-of-range or unknown values are corrected and the file is rewritten. All fields are described in [docs/CONFIG.md](docs/CONFIG.md); the cache design and measurements are in [docs/CACHE.md](docs/CACHE.md).
 
-## What changed in 2.1.0
+Settings can be changed in game without editing the file or restarting:
 
-- **Per-fix config** (see above) on every target.
-- **Smarter biome temperature cache.** Keys are held weakly per biome, capacity and eviction are configurable, and the cache reports hit/miss statistics with `-Dmemoryleakfixcontinued.stats=true`. Measured on a real 26.4.1 overworld: 39.7 % / 61.2 % / 96.5 % hit rate on random, spread and local access patterns at the default 1024 entries per biome, about 72 KB per thread.
-- **Crosshair fix narrowed.** Instead of clearing the fields every tick, the fix clears them at the head of the method that fills them (`Minecraft#pick(float)` on 26.4.1, `GameRenderer#pick(float)` on 1.21.1 and 1.20.1). On the normal path vanilla overwrites both fields immediately, so nothing other code reads changes; on the early-return paths the stale reference is dropped.
-- **Compatibility pass** with Sodium 0.9.4, Lithium 0.27.1 and FerriteCore 9.0.0 on 26.4.1: no mixin conflicts, all three run together with this mod. Notes are in [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md).
-- **Automated smoke check.** `scripts/smoke-test.sh` builds a target, starts a dedicated server, waits for it to finish loading and checks the log for the active line, the config line, mixin failures and dependency errors. GitHub Actions runs it for every Fabric and NeoForge target and builds the Forge target (`.github/workflows/ci.yml`).
-- **Backports** to 1.21.1 (Fabric, NeoForge) and 1.20.1 (Fabric, Forge), each with its own build project and jar.
-- **Leak audit of 26.4.1** for new leaks in client rendering, the sound engine, chunk and level caches, GUI screens and server collections: no new unbounded leak was confirmed.
+- **Settings screen**: Mod Menu on Fabric, the config button of the mod on NeoForge, the mods screen on Forge. It toggles each fix and cycles the cache mode, eviction order and cache size, and saves the same `config/memoryleakfix-continued.json`.
+- **`/mlf` command**: `status` and `stats` print the active settings, the biome temperature cache counters (lookups, hits, misses, hit rate, evictions, live maps, entries, bytes) and the size of `ChunkMap.chunkTypeCache` per dimension; `stats reset` zeroes the counters; `fix <name> on|off`, `cache mode`, `cache eviction` and `cache entries <n>` change the settings. Every change applies immediately and is saved to the file.
+
+## What changed in 2.2.0
+
+- **`ChunkMap.chunkTypeCache` leak fixed.** Vanilla keeps a byte for every chunk position a world has ever loaded and never removes it. The fix drops the entry when the chunk leaves the chunk map and clears the map if it ever passes 65,536 entries, without changing `isExistingChunkFull` (a missing entry only costs one disk read). Measured on a dedicated server: loading and unloading 768 forceloaded chunks leaves the map at 783 entries with the fix off and at 0 with the fix on (see [docs/CACHE.md](docs/CACHE.md#chunkmapchunktypecache)).
+- **`/mlf` command** on every target: live cache statistics and switching fixes, cache mode, eviction and cache size at runtime, saved to the config file.
+- **In-game settings screen** on Fabric (Mod Menu), NeoForge and Forge 1.20.1, writing the same config file.
+- **Biome temperature cache counters are always on**, so `/mlf stats` works without a JVM flag.
 
 ## Installation
 
@@ -87,8 +91,8 @@ To run a development client or server, use `./gradlew runClient` or `./gradlew r
 ## Documentation
 
 - [docs/AUDIT.md](docs/AUDIT.md) — which original fixes still apply and why
-- [docs/CONFIG.md](docs/CONFIG.md) — configuration fields
-- [docs/CACHE.md](docs/CACHE.md) — biome temperature cache design and measurements
+- [docs/CONFIG.md](docs/CONFIG.md) — configuration fields, the `/mlf` command and the settings screen
+- [docs/CACHE.md](docs/CACHE.md) — cache design, measurements and the chunk type cache fix
 - [docs/COMPATIBILITY.md](docs/COMPATIBILITY.md) — Sodium, Lithium, FerriteCore
 - [docs/BACKPORTS.md](docs/BACKPORTS.md) — what applies on 1.21.1 and 1.20.1, and how each target was tested
 - [docs/LEAK_AUDIT_26.4.1.md](docs/LEAK_AUDIT_26.4.1.md) — search for new leaks in 26.4.1
@@ -96,6 +100,6 @@ To run a development client or server, use `./gradlew runClient` or `./gradlew r
 ## Credits and license
 
 - Original mod and fix ideas: [FxMorin](https://github.com/fxmorin) — [fxmorin/memoryLeakFix](https://github.com/fxmorin/memoryLeakFix), licensed under LGPL-2.1-only.
-- Continuation, rewritten biome cache, config, backports, audit and new files: Fall1ar, 2026.
+- Continuation, rewritten biome cache, chunk type cache fix, config, command, settings screen, backports, audit and new files: Fall1ar, 2026.
 
 This fork is licensed under the GNU Lesser General Public License 2.1 only, the same license as the original. The original `LICENSE` file is kept unchanged. Files that contain code derived from the original carry a header stating that they were modified in 2026 by Fall1ar. The full source of this fork is public in this repository.

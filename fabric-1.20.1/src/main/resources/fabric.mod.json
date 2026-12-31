@@ -21,6 +21,9 @@
   "entrypoints": {
     "main": [
       "dev.fall1ar.mlfcontinued.MemoryLeakFixContinued"
+    ],
+    "modmenu": [
+      "dev.fall1ar.mlfcontinued.client.ModMenuIntegration"
     ]
   },
   "mixins": [

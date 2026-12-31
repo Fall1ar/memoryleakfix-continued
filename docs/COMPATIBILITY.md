@@ -39,3 +39,7 @@ On a dedicated server Sodium is skipped by Fabric Loader, and the run above show
 
 - If Sodium or Lithium ever adds an `@Overwrite` or a redirect on `Minecraft.pick(float)` or on the temperature cache field, the mixin export is the quickest way to see the merged method: run with `-Dmixin.debug.export=true` and inspect `run/.mixin.out/class/`.
 - The smoke script accepts extra mods: `SMOKE_EXTRA_MODS=/path/to/mods ./scripts/smoke-test.sh` copies every jar from that folder into the test server before starting it. That is how this pass was reproduced.
+
+## 2.2.0 note
+
+The 2.2.0 Fabric 26.4.1 jar was run again on a dedicated server together with Sodium 0.9.4+mc26.4, Lithium 0.27.1+mc26.4 and FerriteCore 9.0.0 (`scripts/smoke-test.sh` with `SMOKE_EXTRA_MODS`): 47 mods loaded, the mod's active line and config appear, no `Mixin apply failed` or `Mixin transformation of` warnings, `Done (1.366s)`. The new hooks of this release (`ChunkMap.chunkTypeCache`, `markPosition` / `markPositionReplaceable` / `scheduleUnload`, and the `Commands` registration) are not touched by any of the three mods' mixin configs. The client-side settings screen was not run in a live client, so a visual conflict with Sodium's UI code was not checked.

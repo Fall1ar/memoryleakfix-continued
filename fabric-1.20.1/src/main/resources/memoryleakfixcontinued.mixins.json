@@ -5,7 +5,10 @@
   "compatibilityLevel": "JAVA_17",
   "mixins": [
     "biometemperature.BiomeTemperatureAccessor",
-    "biometemperature.BiomeTemperatureCacheMixin"
+    "biometemperature.BiomeTemperatureCacheMixin",
+    "chunkmap.legacy.ChunkMapChunkTypeCacheMixin",
+    "chunkmap.ChunkTypeCacheAccessor",
+    "command.CommandsMixin"
   ],
   "client": [
     "client.GameRendererCrosshairTargetMixin"

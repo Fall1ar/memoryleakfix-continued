@@ -17,6 +17,8 @@ tasks.withType(AbstractArchiveTask).configureEach {
 
 repositories {
     mavenCentral()
+    // Mod Menu, compile only: the settings screen entrypoint is optional and never loaded without it.
+    maven { url = "https://maven.terraformersmc.com/releases/" }
 }
 
 dependencies {
@@ -26,15 +28,19 @@ dependencies {
     // Fabric API is not required by the mod itself; it is on the classpath so the dev
     // launches (runClient / runServer) reproduce a normal Fabric API + mod setup.
     modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+    modCompileOnly "com.terraformersmc:modmenu:${project.modmenu_version}"
 }
 
 // The mod code for 1.20.1 and 1.21.1 is identical (Biome#getTemperature(BlockPos) and
 // GameRenderer#pick(float) have the same shape in both versions), so the Java sources are shared
 // with fabric-1.21.1 and only the resources (fabric.mod.json, mixin config level, icon) live here.
+// The one exception is the chunk type cache mixin: 1.20.1 still nests ChunkType as
+// ChunkStatus.ChunkType, so this build has its own copy of that mixin in src/main/java.
 sourceSets {
     main {
         java {
             srcDirs = ['src/main/java', '../fabric-1.21.1/src/main/java']
+            exclude 'dev/fall1ar/mlfcontinued/mixin/chunkmap/ChunkMapChunkTypeCacheMixin.java'
         }
         resources {
             srcDirs = ['src/main/resources']

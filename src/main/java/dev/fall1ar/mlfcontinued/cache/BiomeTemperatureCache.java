@@ -37,13 +37,10 @@ import java.util.concurrent.atomic.LongAdder;
  * {@link #get(Biome, long)} returns {@link Float#NaN} for a miss; vanilla biome temperatures are never
  * NaN, and a NaN would only mean the entry is recomputed.
  *
- * <p>Counters are only maintained when the JVM is started with {@code -Dmemoryleakfixcontinued.stats=true},
- * so the normal hot path is a single boolean check.
+ * <p>Hit/miss/eviction counters are {@link LongAdder}s (no locking, a single add on the slow path of a
+ * lookup), so they are always kept up to date and {@code /mlf stats} can show them at any time.
  */
 public final class BiomeTemperatureCache {
-    /** System property that enables the hit/miss/eviction counters (used for measurements). */
-    public static final String STATS_PROPERTY = "memoryleakfixcontinued.stats";
-    private static final boolean STATS_ENABLED = Boolean.getBoolean(STATS_PROPERTY);
 
     private static final LongAdder HITS = new LongAdder();
     private static final LongAdder MISSES = new LongAdder();
@@ -69,32 +66,24 @@ public final class BiomeTemperatureCache {
         if (config.isPerBiomeMode()) {
             Long2FloatLinkedOpenHashMap map = PER_BIOME.get().get(biome);
             if (map == null) {
-                if (STATS_ENABLED) {
-                    MISSES.increment();
-                }
+                MISSES.increment();
                 return Float.NaN;
             }
             float value = config.isLruEviction() ? map.getAndMoveToLast(pos) : map.get(pos);
-            if (STATS_ENABLED) {
-                if (Float.isNaN(value)) {
-                    MISSES.increment();
-                } else {
-                    HITS.increment();
-                }
+            if (Float.isNaN(value)) {
+                MISSES.increment();
+            } else {
+                HITS.increment();
             }
             return value;
         }
         Long2ObjectLinkedOpenHashMap<SharedEntry> map = SHARED.get();
         SharedEntry entry = config.isLruEviction() ? map.getAndMoveToLast(pos) : map.get(pos);
         if (entry != null && entry.biome() == biome) {
-            if (STATS_ENABLED) {
-                HITS.increment();
-            }
+            HITS.increment();
             return entry.temperature();
         }
-        if (STATS_ENABLED) {
-            MISSES.increment();
-        }
+        MISSES.increment();
         return Float.NaN;
     }
 
@@ -109,15 +98,11 @@ public final class BiomeTemperatureCache {
                 map = new Long2FloatLinkedOpenHashMap(64, 0.75f);
                 map.defaultReturnValue(Float.NaN);
                 maps.put(biome, map);
-                if (STATS_ENABLED) {
-                    BIOME_MAPS_CREATED.increment();
-                }
+                BIOME_MAPS_CREATED.increment();
             }
             if (map.size() >= maxEntries && !map.containsKey(pos)) {
                 map.removeFirstFloat();
-                if (STATS_ENABLED) {
-                    EVICTIONS.increment();
-                }
+                EVICTIONS.increment();
             }
             map.put(pos, temperature);
             return;
@@ -125,9 +110,7 @@ public final class BiomeTemperatureCache {
         Long2ObjectLinkedOpenHashMap<SharedEntry> map = SHARED.get();
         if (map.size() >= maxEntries && !map.containsKey(pos)) {
             map.removeFirst();
-            if (STATS_ENABLED) {
-                EVICTIONS.increment();
-            }
+            EVICTIONS.increment();
         }
         map.put(pos, new SharedEntry(biome, temperature));
     }
@@ -139,7 +122,7 @@ public final class BiomeTemperatureCache {
     }
 
     // ------------------------------------------------------------------------------------------
-    // Statistics (only counted with -Dmemoryleakfixcontinued.stats=true)
+    // Statistics
     // ------------------------------------------------------------------------------------------
 
     public static void resetStats() {

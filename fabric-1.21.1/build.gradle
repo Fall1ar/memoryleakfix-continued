@@ -17,6 +17,8 @@ tasks.withType(AbstractArchiveTask).configureEach {
 
 repositories {
     mavenCentral()
+    // Mod Menu, compile only: the settings screen entrypoint is optional and never loaded without it.
+    maven { url = "https://maven.terraformersmc.com/releases/" }
 }
 
 dependencies {
@@ -26,6 +28,7 @@ dependencies {
     // Fabric API is not required by the mod itself; it is on the classpath so the dev
     // launches (runClient / runServer) reproduce a normal Fabric API + mod setup.
     modImplementation "net.fabricmc.fabric-api:fabric-api:${project.fabric_api_version}"
+    modCompileOnly "com.terraformersmc:modmenu:${project.modmenu_version}"
 }
 
 processResources {

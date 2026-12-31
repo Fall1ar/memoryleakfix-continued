@@ -2,6 +2,16 @@
 
 This project follows the versioning style of Nightfall: 2.0.0 is the first release of the continuation for a new Minecraft version.
 
+## 2.2.0 — 2026-12-31
+### Added
+- `/mlf` command on every target: `status` (active fixes, cache settings, chunk type cache size per dimension), `stats` (biome temperature cache hits, misses, hit rate, evictions, per-thread entries and bytes, chunk type cache size), `stats reset`, `fix <name> on|off`, `cache mode per-biome|shared`, `cache entries <n>` (16 – 65536), `cache eviction fifo|lru`. Every change applies immediately and rewrites `config/memoryleakfix-continued.json`. `status` and `stats` are readable by anyone who can run commands; changing anything needs permission level 2. Tab completion for fix names, and clear error messages for unknown fixes and out-of-range numbers.
+- In-game settings screen on every target: Mod Menu on Fabric, the config button of the mod in the NeoForge mod list, the Forge mods screen on Forge 1.20.1. A button for each of the three fixes, the cache mode, the eviction order, the cache size (cycles through 64, 256, 1024, 4096, 16384) and Done; every click applies immediately and saves to the same JSON as the command.
+- `fixChunkTypeCache` config key (default `true`), also switchable from `/mlf fix chunkTypeCache on|off` and the screen.
+### Fixed
+- `ChunkMap.chunkTypeCache` leak: the map is filled by `markPosition` / `markPositionReplaceable` for every chunk position ever saved or loaded and was never cleared. The fix drops the entry when a chunk leaves the chunk map (`scheduleUnload`), drops it again after an unload save writes it back, and clears the map if it ever passes 65,536 entries; a miss only costs one disk read in `isExistingChunkFull`. Measured on a 26.4.1 dedicated server with 768 force-loaded chunks: with the fix off 529 → 783 → 783 entries after unload and save; with the fix on 0 → 783 → 0. Same check on Fabric 1.21.1 (841 → 3949 → 3949 with the fix off, 841 → 2605 → 841 with the fix on) and Fabric 1.20.1 (2025 → 5133 → 5133 with the fix off, 2025 → 3789 → 2025 with the fix on); details in [docs/CACHE.md](docs/CACHE.md). NeoForge already removes the entry in `scheduleUnload`; the mod's prune and size cap still apply there.
+### Changed
+- Biome temperature cache counters are always on (a `LongAdder` add per lookup); `-Dmemoryleakfixcontinued.stats=true` is no longer needed and `/mlf stats` reads the counters on demand.
+- [docs/CONFIG.md](docs/CONFIG.md), [docs/CACHE.md](docs/CACHE.md), [docs/BACKPORTS.md](docs/BACKPORTS.md) and [docs/LEAK_AUDIT_26.4.1.md](docs/LEAK_AUDIT_26.4.1.md) updated for the new fix, the command and the screen.
 ## 2.1.0 — 2026-12-30
 
 ### Added

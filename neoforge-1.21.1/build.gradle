@@ -39,9 +39,11 @@ neoForge {
 sourceSets {
     main {
         java {
-            // Shared with the Fabric 1.21.1 build; only the Fabric entrypoint is left out.
+            // Shared with the Fabric 1.21.1 build; the Fabric and Mod Menu entrypoints are left out
+            // (the settings screen is registered through IConfigScreenFactory).
             srcDirs = ['src/main/java', '../fabric-1.21.1/src/main/java']
             exclude 'dev/fall1ar/mlfcontinued/MemoryLeakFixContinued.java'
+            exclude 'dev/fall1ar/mlfcontinued/client/ModMenuIntegration.java'
         }
         resources {
             srcDirs = ['src/main/resources', '../fabric-1.21.1/src/main/resources']
