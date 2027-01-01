@@ -81,12 +81,31 @@ jobs:
           SMOKE_TIMEOUT: "600"
         run: scripts/smoke-test.sh "${{ matrix.module }}"
 
+      # ForgeGradle's mavenizer aborts any download longer than 5 seconds, and
+      # maven.minecraftforge.net often needs longer on CI runners. Fetch the
+      # artifacts with curl first and build against a local repository.
+      - name: Prefetch Forge maven artifacts
+        if: matrix.java17
+        run: |
+          echo "LOCAL_REPO=$RUNNER_TEMP/forge-maven-repo" >> "$GITHUB_ENV"
+          LOCAL_REPO="$RUNNER_TEMP/forge-maven-repo" .github/prefetch-forge-maven.sh
+
       - name: Build
         if: ${{ !matrix.smoke }}
         working-directory: ${{ matrix.module }}
         env:
           ORG_GRADLE_JAVA_INSTALLATIONS_PATHS: ${{ env.JAVA_HOME_17_X64 }}
-        run: ./gradlew build --console=plain --stacktrace
+        run: |
+          if [ "${{ matrix.java17 }}" = "true" ]; then
+            for attempt in 1 2 3; do
+              if ./gradlew build --console=plain --stacktrace --no-daemon -PforgeLocalRepo="$LOCAL_REPO"; then
+                exit 0
+              fi
+              sleep 20
+            done
+            exit 1
+          fi
+          ./gradlew build --console=plain --stacktrace
 
       - name: Check the Forge jar is the production (SRG) jar
         if: ${{ !matrix.smoke }}
