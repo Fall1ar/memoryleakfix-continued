@@ -67,7 +67,6 @@ mcp-tools net/minecraftforge/mergetool/1.1.7/mergetool-1.1.7-fatjar.jar
 forge net/minecraftforge/mergetool/1.2.5/mergetool-1.2.5-fatjar.jar
 forge net/minecraftforge/srgutils/0.4.11/srgutils-0.4.11.jar
 forge net/minecraftforge/srgutils/0.4.15/srgutils-0.4.15.jar
-MinecraftForge net/minecraftforge/unsafe/0.2.0/unsafe-0.2.0.jar
 forge net/minecraftforge/unsafe/0.2.0/unsafe-0.2.0.jar
 MavenRepo net/minecrell/terminalconsoleappender/1.2.0/terminalconsoleappender-1.2.0.jar
 forge net/minecrell/terminalconsoleappender/1.2.0/terminalconsoleappender-1.2.0.jar
