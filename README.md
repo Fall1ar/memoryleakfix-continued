@@ -2,13 +2,13 @@
 
 <img src="docs/icon.png" alt="Memory Leak Fix Continued icon" width="128" align="right" />
 
-**Unofficial continuation of [Memory Leak Fix](https://github.com/fxmorin/memoryLeakFix) by FxMorin, keeping its memory leak fixes alive on modern Minecraft.**
+**Keeps the fixes from [Memory Leak Fix](https://github.com/fxmorin/memoryLeakFix) by FxMorin alive: a long session should not slowly eat more memory than it needs.**
 
-This project is not affiliated with, sponsored by or endorsed by the original author. The original mod is archived and was last updated for Minecraft 1.20.4; this fork keeps the fixes that are still needed, adapted to current Minecraft versions.
+This project is an unofficial continuation of Memory Leak Fix and is not affiliated with, sponsored by or endorsed by the original author. The original mod is archived; this fork keeps the fixes that are still needed, adapted to current Minecraft versions, and audits the game for leaks the original never touched.
 
 ## What it fixes
 
-Memory Leak Fix contained seven fixes. On current versions two of the original leaks are still there, plus one long-standing chunk cache that this fork fixes as well:
+Memory Leak Fix contained seven fixes. Two of the original leaks are still in the game, plus one long-standing chunk cache that this fork fixes as well. Everything else is kept in the table for reference:
 
 | Leak | Still present? | In this fork |
 | --- | --- | --- |
@@ -60,12 +60,9 @@ Settings can be changed in game without editing the file or restarting:
 - **Settings screen**: Mod Menu on Fabric, the config button of the mod on NeoForge, the mods screen on Forge. It toggles each fix and cycles the cache mode, eviction order and cache size, and saves the same `config/memoryleakfix-continued.json`.
 - **`/mlf` command**: `status` and `stats` print the active settings, the biome temperature cache counters (lookups, hits, misses, hit rate, evictions, live maps, entries, bytes) and the size of `ChunkMap.chunkTypeCache` per dimension; `stats reset` zeroes the counters; `fix <name> on|off`, `cache mode`, `cache eviction` and `cache entries <n>` change the settings. Every change applies immediately and is saved to the file.
 
-## What changed in 2.2.0
+## Why it exists
 
-- **`ChunkMap.chunkTypeCache` leak fixed.** Vanilla keeps a byte for every chunk position a world has ever loaded and never removes it. The fix drops the entry when the chunk leaves the chunk map and clears the map if it ever passes 65,536 entries, without changing `isExistingChunkFull` (a missing entry only costs one disk read). Measured on a dedicated server: loading and unloading 768 forceloaded chunks leaves the map at 783 entries with the fix off and at 0 with the fix on (see [docs/CACHE.md](docs/CACHE.md#chunkmapchunktypecache)).
-- **`/mlf` command** on every target: live cache statistics and switching fixes, cache mode, eviction and cache size at runtime, saved to the config file.
-- **In-game settings screen** on Fabric (Mod Menu), NeoForge and Forge 1.20.1, writing the same config file.
-- **Biome temperature cache counters are always on**, so `/mlf stats` works without a JVM flag.
+Memory leaks in a game are quiet: nothing crashes, the session just gets heavier the longer it runs. The original Memory Leak Fix patched the leaks that were known at the time; this fork keeps those that are still real, reimplements them on top of the current code instead of patching around it, and adds fixes found by its own audit — the chunk type cache being the latest. What changed in each release is in the [changelog](CHANGELOG.md).
 
 ## Installation
 
